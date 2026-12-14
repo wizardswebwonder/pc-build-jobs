@@ -54,7 +54,14 @@ jobs:
         env:
           ICECAT_PASSWORD: ${{ secrets.ICECAT_PASSWORD }}
           FORCE: ${{ inputs.force && '--force' || '' }}
-        run: node jobs/icecat/discover.mjs $FORCE >> "$LOG" 2>&1 || { echo "failed (details on the dashboard)"; exit 1; }; echo "done"
+        # The index download sometimes drops in the first seconds (Icecat or the
+        # network); the list is only written at the end, so a retry is safe.
+        run: |
+          for try in 1 2 3; do
+            node jobs/icecat/discover.mjs $FORCE >> "$LOG" 2>&1 && { echo "done"; exit 0; }
+            if [ "$try" -lt 3 ]; then echo "try $try failed, retrying in 2 minutes"; sleep 120; fi
+          done
+          echo "failed 3 times (details on the dashboard)"; exit 1
       - name: What sells on eBay
         continue-on-error: true
         env:
