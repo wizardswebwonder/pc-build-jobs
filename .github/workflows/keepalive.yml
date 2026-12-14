@@ -1,0 +1,30 @@
+name: Keep the schedules on
+
+# GitHub turns off scheduled workflows in a public repository after 60 days
+# without a commit. The data jobs only commit to the site's repository, never
+# here, so this repository looks idle and GitHub emails "will be disabled soon".
+# Once a week this re-enables every workflow here (itself included), which
+# restarts that 60-day count. No commit, no secret: the built-in token only
+# needs the "actions: write" permission below.
+on:
+  schedule:
+    - cron: '41 4 * * 1' # Mondays 10:11 IST
+  workflow_dispatch: {}
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    if: github.repository_owner == 'wizardswebwonder'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Re-enable the scheduled workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for wf in data-6h.yml data-daily.yml icecat-products.yml keepalive.yml; do
+            gh api -X PUT "repos/$REPO/actions/workflows/$wf/enable" && echo "$wf: on"
+          done
